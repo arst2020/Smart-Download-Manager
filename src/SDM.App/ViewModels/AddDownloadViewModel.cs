@@ -185,7 +185,10 @@ public sealed class AddDownloadViewModel : ObservableObject
             FolderOptions = new[] { new FolderOption("★ " + Loc.Get("Suggestion"), s.Folder) }.Concat(s.Alternatives).ToList();
             _selectedOption = FolderOptions[0];
             FileName = RenameToStandard && CanRename ? StandardName : OriginalName;
-            Warning = _service.LastSuggestWarning;
+            Warning = s.Unidentified
+                ? string.Format(Loc.Get(s.Media.NotFoundOnTmdb ? "UnidentifiedTmdb" : "UnidentifiedUnsure"), s.Media.Title ?? "?")
+                  + (_service.LastSuggestWarning is { } w ? "\n" + w : "")
+                : _service.LastSuggestWarning;
             Status = "";
             OnPropertyChanged(string.Empty);
         }
@@ -212,7 +215,9 @@ public sealed class AddDownloadViewModel : ObservableObject
             Scheduled = Scheduled,
             StartPaused = StartPaused,
             OriginalFileName = _suggestion?.OriginalFileName,
-            MediaKey = _suggestion is null ? null : Duplicates.MediaKey(_suggestion.Media),
+            MediaKey = _suggestion is null || _suggestion.Unidentified ? null : Duplicates.MediaKey(_suggestion.Media),
+            Unidentified = _suggestion is { Unidentified: true } us
+                           && string.Equals(Folder.Trim().TrimEnd('\\', '/'), Resolve(us.Folder).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase),
             QueueId = QueueId,
             Headers = Headers,
             PageTitle = PageTitle,

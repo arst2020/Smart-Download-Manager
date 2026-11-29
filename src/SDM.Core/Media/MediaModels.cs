@@ -32,6 +32,9 @@ public sealed record MediaInfo
 
     /// <summary>Original language (ISO 639-1, e.g. "en", "fa") from TMDB or AI: picks e.g. an "Irani" library only for Persian titles.</summary>
     public string? OriginalLanguage { get; init; }
+
+    /// <summary>TMDB was asked and found nothing under this title.</summary>
+    public bool NotFoundOnTmdb { get; init; }
     public double Confidence { get; init; }
 
     /// <summary>Which steps produced this, e.g. "local", "local + TMDB", "Claude + TMDB".</summary>
@@ -61,6 +64,12 @@ public sealed record FolderOption(string Label, string Folder);
 /// <summary>The suggestion shown to the user before (or instead of) asking.</summary>
 public sealed record SaveSuggestion
 {
+    /// <summary>
+    /// The title could not be confirmed (not on TMDB, or too unsure without TMDB): no show/movie folders are
+    /// made, the file goes to the plain video folder under its own name and the UI shows a warning.
+    /// </summary>
+    public bool Unidentified { get; init; }
+
     public required MediaInfo Media { get; init; }
 
     /// <summary>Recommended folder (absolute, or relative to the download directory).</summary>

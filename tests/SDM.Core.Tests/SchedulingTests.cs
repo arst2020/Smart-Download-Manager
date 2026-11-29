@@ -927,3 +927,21 @@ public class TailSpeedTests : IDisposable
         Assert.Null(new SegmentedDownloader.RunContext(small).TrySplit());
     }
 }
+
+public class ConnectionMapTests
+{
+    [Fact]
+    public void Map_has_fixed_cells_however_many_parts()
+    {
+        var state = new DownloadState { TotalSize = 3200, SupportsRange = true };
+        // 3 parts of very different sizes, the first done, the second half done
+        state.Segments.Add(new Segment { Index = 0, Start = 0, End = 1599, Downloaded = 1600 });
+        state.Segments.Add(new Segment { Index = 1, Start = 1600, End = 2399, Downloaded = 400 });
+        state.Segments.Add(new Segment { Index = 2, Start = 2400, End = 3199 });
+        var cells = new SegmentedDownloader.RunContext(state).CellFractions(32);
+        Assert.Equal(32, cells.Length);
+        Assert.True(cells.Take(16).All(c => c == 1.0));
+        Assert.True(cells.Skip(16).Take(4).All(c => c == 1.0));
+        Assert.True(cells.Skip(20).All(c => c == 0.0));
+    }
+}

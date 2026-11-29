@@ -59,7 +59,12 @@ public sealed partial class MediaAdvisor
                 : $"{settings.MediaServer.Type}: no {media.Kind} library ({(libraries.Count == 0 ? "no libraries returned" : string.Join(", ", libraries.Select(l => $"{l.Name} [{l.CollectionType}]")))})";
         }
 
-        string folder = FolderFor(media, settings, library, req.FileName, req.ContentType);
+        // Not sure what it is: don't invent show / season folders - plain video folder, original name, warning.
+        bool unidentified = IsUnidentified(media, settings);
+        if (unidentified) library = null;
+        string folder = unidentified
+            ? FolderFor(media with { Kind = MediaKind.Unknown }, settings, null, req.FileName, req.ContentType)
+            : FolderFor(media, settings, library, req.FileName, req.ContentType);
         string? ruleName = null;
 
         // 4: user rules
@@ -70,6 +75,7 @@ public sealed partial class MediaAdvisor
         {
             folder = ruleResult.Folder;
             ruleName = ruleResult.Category;
+            unidentified = false; // the user said where this title goes
             library = libraries.FirstOrDefault(l => l.Locations.Any(loc => IsUnder(folder, loc)));
         }
 
@@ -78,11 +84,25 @@ public sealed partial class MediaAdvisor
             Media = media,
             Folder = folder,
             OriginalFileName = req.FileName,
-            StandardFileName = MediaNamer.StandardFileName(media, req.FileName),
+            StandardFileName = unidentified ? req.FileName : MediaNamer.StandardFileName(media, req.FileName),
+            Unidentified = unidentified,
             Library = library,
             RuleName = ruleName,
             Alternatives = BuildAlternatives(media, settings, libraries, folder),
         };
+    }
+
+    /// <summary>
+    /// A series or movie counts as identified when TMDB found it, or - without a TMDB key - when the detection
+    /// is confident and the title has letters. With a TMDB key, a title TMDB doesn't know is not trusted.
+    /// </summary>
+    internal static bool IsUnidentified(MediaInfo media, AppSettings settings)
+    {
+        if (media.Kind is not (MediaKind.Series or MediaKind.Movie)) return false;
+        if (string.IsNullOrWhiteSpace(media.Title)) return true;
+        if (media.TmdbId is not null) return false;
+        if (media.NotFoundOnTmdb) return true;
+        return media.Confidence < ClassifierPipeline.ConfidenceThreshold || !media.Title.Any(char.IsLetter);
     }
 
     private async Task<MediaInfo> AskAiIfNeededAsync(MediaInfo local, SuggestRequest req, AppSettings settings, CancellationToken ct)
@@ -123,7 +143,7 @@ public sealed partial class MediaAdvisor
             if (media.Kind == MediaKind.Series)
             {
                 var match = await tmdb.FindSeriesAsync(media.Title, media.Year, ct).ConfigureAwait(false);
-                if (match is null) return media;
+                if (match is null) return media with { NotFoundOnTmdb = true };
                 string? epTitle = media.Episode is int e
                     ? await tmdb.GetEpisodeTitleAsync(match.Id, media.Season ?? 1, e, ct).ConfigureAwait(false)
                     : null;
@@ -136,7 +156,7 @@ public sealed partial class MediaAdvisor
             else
             {
                 var match = await tmdb.FindMovieAsync(media.Title, media.Year, ct).ConfigureAwait(false);
-                if (match is null) return media;
+                if (match is null) return media with { NotFoundOnTmdb = true };
                 return media with
                 {
                     Title = match.Title, Year = match.Year ?? media.Year, TmdbId = match.Id, PosterUrl = match.PosterUrl,
