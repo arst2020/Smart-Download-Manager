@@ -236,7 +236,9 @@ public sealed class BatchAddViewModel : ObservableObject
             {
                 Folder = folder, FileName = name, Connections = Connections, Scheduled = Scheduled, StartPaused = AddPaused, QueueId = QueueId,
                 Headers = _headers, PageTitle = batch1 ? _pageTitle : null,
-                OriginalFileName = s?.OriginalFileName, MediaKey = s is null ? null : SDM.Core.Engine.Duplicates.MediaKey(s.Media)
+                OriginalFileName = s?.OriginalFileName,
+                MediaKey = s is null || s.Unidentified ? null : SDM.Core.Engine.Duplicates.MediaKey(s.Media),
+                Unidentified = s?.Unidentified == true
             });
         }).ToList();
         _service.AddMany(batch);

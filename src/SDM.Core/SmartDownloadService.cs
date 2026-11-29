@@ -31,6 +31,9 @@ public sealed record AddOptions
     public string? OriginalFileName { get; init; }
     public string? MediaKey { get; init; }
 
+    /// <summary>The suggestion said "not identified" and the user kept its plain video folder.</summary>
+    public bool Unidentified { get; init; }
+
     /// <summary>Queue id (<see cref="DownloadQueue.MainQueueId"/> when null).</summary>
     public string? QueueId { get; init; }
 
@@ -270,6 +273,7 @@ public sealed class SmartDownloadService : IDisposable
         var job = new DownloadJob(request) { ForcedFolder = options.Folder };
         job.OriginalFileName = options.OriginalFileName;
         job.MediaKey = options.MediaKey;
+        job.Unidentified = options.Unidentified;
         if (!string.IsNullOrWhiteSpace(options.QueueId)) job.QueueId = options.QueueId;
         if (options.Scheduled)
         {
@@ -450,7 +454,8 @@ public sealed class SmartDownloadService : IDisposable
             classification = new ClassificationResult(suggestion.RuleName ?? suggestion.Media.Kind.ToString(),
                 suggestion.Folder, suggestion.Media.Confidence, suggestion.Media.Source, null, suggestion.Describe());
             if (Settings.RenameToStandard && job.Request.FileName is null) newName = suggestion.StandardFileName;
-            job.MediaKey ??= Duplicates.MediaKey(suggestion.Media);
+            job.Unidentified = suggestion.Unidentified;
+            if (!suggestion.Unidentified) job.MediaKey ??= Duplicates.MediaKey(suggestion.Media);
         }
         job.Classification = classification;
 

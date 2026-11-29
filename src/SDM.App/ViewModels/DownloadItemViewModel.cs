@@ -120,6 +120,9 @@ public sealed class DownloadItemViewModel : ObservableObject
     public bool IsDone => StatusKey == "Done";
 
     public bool CanSearchSubtitles => SubtitleLauncher.CanSearch(Job);
+
+    /// <summary>Yellow "!" on the card: the title couldn't be confirmed, so it was saved as plain video.</summary>
+    public bool IsUnidentified => Job.Unidentified;
     public bool FileExists => IsCompleted && Job.FilePath is { } p && File.Exists(p);
     public bool CanExtract => FileExists && ArchiveExtractor.CanExtract(Job.FilePath!);
     public bool CanPause => Job.Status is DownloadStatus.Queued or DownloadStatus.Probing or DownloadStatus.Downloading;
@@ -134,7 +137,7 @@ public sealed class DownloadItemViewModel : ObservableObject
 
     public string SegmentsText => Segments.Count == 0
         ? ""
-        : string.Format(Loc.Get("ConnectionsActive"), Job.Progress.ActiveSegments, Segments.Count);
+        : string.Format(Loc.Get("ConnectionsActive"), Job.Progress.ActiveSegments, Job.Request.MaxSegments);
 
     public string SourceHost => Job.Request.Url.Host;
 

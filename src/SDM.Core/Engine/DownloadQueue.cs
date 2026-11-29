@@ -19,6 +19,9 @@ public sealed class DownloadJob
     public string? Error { get; internal set; }
     public DateTimeOffset Added { get; private init; } = DateTimeOffset.Now;
 
+    /// <summary>The title couldn't be confirmed (e.g. not on TMDB): saved as plain video, shown with a warning.</summary>
+    public bool Unidentified { get; internal set; }
+
     /// <summary>The file name on the server, before any renaming (used to spot duplicates).</summary>
     public string? OriginalFileName { get; internal set; }
 
@@ -75,6 +78,7 @@ public sealed class DownloadJob
         ExtractedTo = ExtractedTo,
         OriginalFileName = OriginalFileName,
         MediaKey = MediaKey,
+        Unidentified = Unidentified,
         Added = Added,
         Started = Started,
         Finished = Finished,
@@ -113,6 +117,7 @@ public sealed class DownloadJob
             ExtractedTo = r.ExtractedTo,
             OriginalFileName = r.OriginalFileName,
             MediaKey = r.MediaKey,
+            Unidentified = r.Unidentified,
             Started = r.Started,
             Finished = r.Finished,
         };

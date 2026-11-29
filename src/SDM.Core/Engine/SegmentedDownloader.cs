@@ -38,6 +38,9 @@ public sealed class SegmentedDownloader
     internal const double SlowDetectionMinPeak = 100 * 1024;
 
     private const int MaxSlowReconnects = 30;
+
+    /// <summary>The connection map always has this many cells, each one a slice of the file (parts are split as they go).</summary>
+    internal const int MapCells = 32;
     private static readonly TimeSpan SaveInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(500);
 
@@ -145,7 +148,7 @@ public sealed class SegmentedDownloader
 
         progress?.Report(new DownloadProgress(size, size, 0, 0)
         {
-            SegmentFractions = state.Segments.Select(_ => 1.0).ToArray()
+            SegmentFractions = Enumerable.Repeat(1.0, MapCells).ToArray()
         });
         return new DownloadResult(target, size, probe, resumed);
     }
@@ -374,9 +377,7 @@ public sealed class SegmentedDownloader
             lastSample = now;
             progress?.Report(new DownloadProgress(bytes, state.TotalSize, speed, active())
             {
-                SegmentFractions = run.Snapshot()
-                    .Select(s => s.IsComplete ? 1.0 : s.Length > 0 ? Math.Min(1.0, (double)s.Downloaded / s.Length) : 0.0)
-                    .ToArray()
+                SegmentFractions = run.CellFractions(MapCells)
             });
 
             if (now - lastSave >= SaveInterval)
@@ -412,6 +413,33 @@ public sealed class SegmentedDownloader
         public void Save(string statePath)
         {
             lock (_lock) DownloadStateStore.Save(statePath, State);
+        }
+
+        /// <summary>
+        /// How much of each of <paramref name="cells"/> equal slices of the file is downloaded (0..1), whatever
+        /// the number of parts. Unknown size: one cell per part.
+        /// </summary>
+        public double[] CellFractions(int cells)
+        {
+            var parts = Snapshot();
+            if (State.TotalSize is not long total || total <= 0 || parts.Any(p => p.Length < 0))
+                return parts.Select(p => p.IsComplete ? 1.0 : 0.0).ToArray();
+            var result = new double[cells];
+            double cellSize = (double)total / cells;
+            foreach (var part in parts)
+            {
+                long doneEnd = part.Start + Math.Min(part.Downloaded, part.Length); // exclusive
+                if (doneEnd <= part.Start) continue;
+                int first = (int)Math.Min(cells - 1, part.Start / cellSize);
+                int last = (int)Math.Min(cells - 1, (doneEnd - 1) / cellSize);
+                for (int c = first; c <= last; c++)
+                {
+                    double a = Math.Max(part.Start, c * cellSize), b = Math.Min(doneEnd, (c + 1) * cellSize);
+                    if (b > a) result[c] += (b - a) / cellSize;
+                }
+            }
+            for (int c = 0; c < cells; c++) result[c] = Math.Min(1.0, result[c]);
+            return result;
         }
 
         /// <summary>Records one connection's speed; returns the best seen so far.</summary>

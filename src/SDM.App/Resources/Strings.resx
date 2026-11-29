@@ -299,4 +299,8 @@
   <data name="DupAction_NewName" xml:space="preserve"><value>Download with a new name</value></data>
   <data name="DupAction_Replace" xml:space="preserve"><value>Replace (old file to Recycle Bin)</value></data>
   <data name="DupAction_Skip" xml:space="preserve"><value>Don't download</value></data>
+  <data name="Unidentified" xml:space="preserve"><value>Not identified</value></data>
+  <data name="UnidentifiedTip" xml:space="preserve"><value>The title could not be confirmed, so no show/season folders were made: saved in the video folder under its own name.</value></data>
+  <data name="UnidentifiedTmdb" xml:space="preserve"><value>⚠ "{0}" was not found on TMDB: it will be saved in the video folder without show folders. Pick a folder yourself if you know where it belongs.</value></data>
+  <data name="UnidentifiedUnsure" xml:space="preserve"><value>⚠ Not sure what "{0}" is: it will be saved in the video folder without show folders. Pick a folder yourself if you know where it belongs.</value></data>
 </root>

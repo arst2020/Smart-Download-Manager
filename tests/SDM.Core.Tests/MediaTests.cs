@@ -302,6 +302,48 @@ public class MediaAdvisorTests : IDisposable
     }
 
     [Fact]
+    public async Task Title_not_on_tmdb_goes_to_plain_video_folder()
+    {
+        var fake = new FakeHttp((req, _) => FakeHttp.Json("""{"results":[]}"""));
+        AppSettings Cfg() { var s = Settings(); s.TmdbApiKey = "k"; return s; }
+        var advisor = new MediaAdvisor(Cfg, fake.Client(), _ => null);
+
+        var s = await advisor.SuggestAsync(new SuggestRequest("S01E04.mkv", new Uri("https://dl.x.com/Series/Some%20Mystery%20Name/S01/S01E04.mkv"), null, 1));
+
+        Assert.True(s.Unidentified);
+        Assert.True(s.Media.NotFoundOnTmdb);
+        Assert.Equal("S01E04.mkv", s.StandardFileName);
+        Assert.False(s.Folder.Contains("Season"));
+        Assert.False(s.Folder.Contains("Some Mystery Name"));
+    }
+
+    [Fact]
+    public async Task Numeric_title_found_on_tmdb_is_kept()
+    {
+        var fake = new FakeHttp((req, _) => req.RequestUri!.AbsolutePath.Contains("/episode/")
+            ? FakeHttp.Json("""{"name":"Ep"}""")
+            : FakeHttp.Json("""{"results":[{"id":1,"name":"12.12.12","first_air_date":"2026-01-01"}]}"""));
+        AppSettings Cfg() { var s = Settings(); s.TmdbApiKey = "k"; return s; }
+        var advisor = new MediaAdvisor(Cfg, fake.Client(), _ => null);
+
+        var s = await advisor.SuggestAsync(new SuggestRequest("S01E04.mkv", new Uri("https://dl.x.com/tv%20show/12.12.12/S01/S01E04.mkv"), null, 1));
+
+        Assert.False(s.Unidentified);
+        Assert.True(s.Folder.Contains("Season 01"));
+    }
+
+    [Fact]
+    public void Without_tmdb_only_confident_titles_are_identified()
+    {
+        var cfg = Settings();
+        Assert.False(MediaAdvisor.IsUnidentified(MediaNameParser.Parse("Breaking.Bad.S01E01.720p.mkv"), cfg));
+        Assert.True(MediaAdvisor.IsUnidentified(new MediaInfo { Kind = MediaKind.Series, Title = "x", Confidence = 0.3 }, cfg));
+        Assert.True(MediaAdvisor.IsUnidentified(new MediaInfo { Kind = MediaKind.Series, Title = "12 12", Confidence = 0.9 }, cfg));
+        Assert.False(MediaAdvisor.IsUnidentified(new MediaInfo { Kind = MediaKind.Series, Title = "12 12", Confidence = 0.9, TmdbId = 5 }, cfg));
+        Assert.False(MediaAdvisor.IsUnidentified(new MediaInfo { Kind = MediaKind.Music, Confidence = 0.1 }, cfg));
+    }
+
+    [Fact]
     public async Task Uses_emby_library_and_tmdb_title()
     {
         string tv = Path.Combine(_root, "Media", "TV");

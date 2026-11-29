@@ -299,4 +299,8 @@
   <data name="DupAction_NewName" xml:space="preserve"><value>با اسم جدید دانلود کن</value></data>
   <data name="DupAction_Replace" xml:space="preserve"><value>جایگزین کن (فایل قبلی به سطل بازیافت)</value></data>
   <data name="DupAction_Skip" xml:space="preserve"><value>دانلود نکن</value></data>
+  <data name="Unidentified" xml:space="preserve"><value>شناسایی نشد</value></data>
+  <data name="UnidentifiedTip" xml:space="preserve"><value>عنوان تأیید نشد؛ برای همین پوشهٔ سریال/فصل ساخته نشد و فایل با اسم خودش در پوشهٔ Video ذخیره شد.</value></data>
+  <data name="UnidentifiedTmdb" xml:space="preserve"><value>⚠ «{0}» در TMDB پیدا نشد؛ بدون ساختن پوشهٔ سریال در پوشهٔ Video ذخیره می‌شود. اگر می‌دانید کجا باید برود، پوشه را خودتان انتخاب کنید.</value></data>
+  <data name="UnidentifiedUnsure" xml:space="preserve"><value>⚠ مطمئن نیستم «{0}» چیست؛ بدون ساختن پوشهٔ سریال در پوشهٔ Video ذخیره می‌شود. اگر می‌دانید کجا باید برود، پوشه را خودتان انتخاب کنید.</value></data>
 </root>

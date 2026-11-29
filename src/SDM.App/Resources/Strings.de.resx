@@ -299,4 +299,8 @@
   <data name="DupAction_NewName" xml:space="preserve"><value>Mit neuem Namen laden</value></data>
   <data name="DupAction_Replace" xml:space="preserve"><value>Ersetzen (alte Datei in den Papierkorb)</value></data>
   <data name="DupAction_Skip" xml:space="preserve"><value>Nicht laden</value></data>
+  <data name="Unidentified" xml:space="preserve"><value>Nicht erkannt</value></data>
+  <data name="UnidentifiedTip" xml:space="preserve"><value>Titel nicht bestätigt: keine Serien-/Staffelordner, unter eigenem Namen im Video-Ordner gespeichert.</value></data>
+  <data name="UnidentifiedTmdb" xml:space="preserve"><value>⚠ „{0}“ wurde bei TMDB nicht gefunden: Speicherung im Video-Ordner ohne Serienordner. Wählen Sie selbst einen Ordner, wenn Sie wissen, wohin es gehört.</value></data>
+  <data name="UnidentifiedUnsure" xml:space="preserve"><value>⚠ Unsicher, was „{0}“ ist: Speicherung im Video-Ordner ohne Serienordner. Wählen Sie selbst einen Ordner, wenn Sie wissen, wohin es gehört.</value></data>
 </root>
