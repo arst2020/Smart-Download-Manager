@@ -17,7 +17,8 @@ public sealed class EpisodeClassifier : IClassifier
 
     public ValueTask<ClassificationResult?> ClassifyAsync(ClassificationContext context, CancellationToken ct = default)
     {
-        if (!EpisodeParser.TryParse(context.FileName, out var ep, out double confidence))
+        if (SDM.Core.Util.ArchiveExtractor.IsCompressedFile(context.FileName)
+            || !EpisodeParser.TryParse(context.FileName, out var ep, out double confidence))
             return ValueTask.FromResult<ClassificationResult?>(null);
 
         string root = _seriesRoot();

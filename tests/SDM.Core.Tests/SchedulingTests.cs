@@ -945,3 +945,49 @@ public class ConnectionMapTests
         Assert.True(cells.Skip(20).All(c => c == 0.0));
     }
 }
+
+public class CompressedOnlyTests
+{
+    [Theory]
+    [InlineData("Adobe.Photoshop.2024.v25.x64.zip")]
+    [InlineData("WinRAR.7.01.Setup.rar")]
+    [InlineData("Chicago.Fire.S02E02.720p.rar")]
+    [InlineData("Dune.Part.Two.2024.1080p.zip")]
+    [InlineData("Game.Setup.part2.rar")]
+    [InlineData("Tool.7z.002")]
+    [InlineData("Windows11.iso")]
+    public void Compressed_files_are_always_archives(string file) =>
+        Assert.Equal(MediaKind.Archive, MediaNameParser.Parse(file).Kind);
+
+    [Fact]
+    public void Zip_without_extension_by_mime() =>
+        Assert.Equal(MediaKind.Archive, MediaNameParser.Parse("download", "application/zip").Kind);
+
+    private sealed class SoftwareLlm : SDM.Core.Media.Ai.ILlmClient
+    {
+        public int Calls;
+        public string DisplayName => "AI";
+        public Task<string> CompleteAsync(string s, string u, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult("""{"kind":"software","title":"Photoshop","confidence":0.95,"reason":"program"}""");
+        }
+    }
+
+    [Fact]
+    public async Task Zip_with_a_program_goes_to_compressed_even_with_ai()
+    {
+        var llm = new SoftwareLlm();
+        var settings = new AppSettings { DownloadDirectory = Path.GetTempPath(), AiAlways = true };
+        var advisor = new MediaAdvisor(() => settings, new HttpClient(), _ => llm);
+        var s = await advisor.SuggestAsync(new SuggestRequest("Adobe.Photoshop.2024.zip"));
+        Assert.Equal(MediaKind.Archive, s.Media.Kind);
+        Assert.Equal(settings.FolderForCategory("Compressed"), s.Folder);
+        Assert.Equal(0, llm.Calls);
+        Assert.False(s.Unidentified);
+
+        // a real program still goes to Programs
+        var exe = await advisor.SuggestAsync(new SuggestRequest("Photoshop_Setup.exe"));
+        Assert.Equal(settings.FolderForCategory("Programs"), exe.Folder);
+    }
+}

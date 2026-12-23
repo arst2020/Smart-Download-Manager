@@ -15,6 +15,19 @@ public static partial class ArchiveExtractor
     /// <summary>Path of 7z.exe, or null. Can be set for tests or a portable 7-Zip.</summary>
     public static string? SevenZipPath { get; set; } = FindSevenZip();
 
+    /// <summary>
+    /// Any compressed file, including the 2nd, 3rd ... parts of a set ("movie.part2.rar", "data.7z.002", "x.r00",
+    /// "x.z01") and disk images: these always go to the Compressed category, whatever their name says.
+    /// </summary>
+    public static bool IsCompressedFile(string path)
+    {
+        if (IsArchive(path)) return true;
+        string name = Path.GetFileName(path).ToLowerInvariant();
+        string ext = Path.GetExtension(name);
+        return ext is ".iso" or ".cab" or ".tgz" or ".tbz2" or ".lz" or ".lzma" or ".zst"
+               || OldRarRegex().IsMatch(name) || ZipSplitRegex().IsMatch(name) || NumberedRegex().IsMatch(name);
+    }
+
     public static bool IsArchive(string path)
     {
         string ext = Path.GetExtension(path).ToLowerInvariant();

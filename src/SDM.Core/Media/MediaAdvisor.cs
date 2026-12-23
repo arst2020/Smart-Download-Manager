@@ -1,6 +1,7 @@
 using SDM.Core.Classification;
 using SDM.Core.Media.Ai;
 using SDM.Core.Settings;
+using SDM.Core.Util;
 
 namespace SDM.Core.Media;
 
@@ -41,8 +42,14 @@ public sealed partial class MediaAdvisor
 
         // 1-3: identify
         MediaInfo media = MediaNameParser.Parse(req.FileName, req.ContentType, req.Url);
-        media = await AskAiIfNeededAsync(media, req, settings, ct).ConfigureAwait(false);
-        media = await EnrichWithTmdbAsync(media, settings, ct).ConfigureAwait(false);
+        // Compressed files always go to the Compressed folder: no AI guess ("it holds a program"), no TMDB, no rules.
+        bool archive = media.Kind == MediaKind.Archive;
+        if (!archive)
+        {
+            media = await AskAiIfNeededAsync(media, req, settings, ct).ConfigureAwait(false);
+            if (media.Kind == MediaKind.Archive) media = media with { Kind = MediaKind.Unknown }; // only the extension decides that
+            media = await EnrichWithTmdbAsync(media, settings, ct).ConfigureAwait(false);
+        }
 
         // 5: libraries (cached)
         var libraries = await GetLibrariesAsync(settings, ct).ConfigureAwait(false);
@@ -70,7 +77,8 @@ public sealed partial class MediaAdvisor
         // 4: user rules
         var ruleContext = new ClassificationContext(req.FileName, req.Url, req.ContentType,
             string.Join(' ', new[] { req.PageTitle, media.Title }.Where(s => !string.IsNullOrWhiteSpace(s))));
-        var ruleResult = await new UserRuleClassifier(() => settings.Rules).ClassifyAsync(ruleContext, ct).ConfigureAwait(false);
+        var ruleResult = archive ? null
+            : await new UserRuleClassifier(() => settings.Rules).ClassifyAsync(ruleContext, ct).ConfigureAwait(false);
         if (ruleResult is not null)
         {
             folder = ruleResult.Folder;

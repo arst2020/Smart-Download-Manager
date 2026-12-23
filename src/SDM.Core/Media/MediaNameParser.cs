@@ -16,6 +16,11 @@ public static partial class MediaNameParser
     /// <param name="url">The download link: its folders give the show name when the file name has none.</param>
     public static MediaInfo Parse(string fileName, string? contentType = null, Uri? url = null)
     {
+        // A compressed file is a compressed file, even if it holds a program, an episode or a movie.
+        if (ArchiveExtractor.IsCompressedFile(fileName)
+            || (Path.GetExtension(fileName).Length == 0 && TypeClassifier.FromMime(contentType) == "Compressed"))
+            return new MediaInfo { Kind = MediaKind.Archive, Confidence = 1.0, Source = "local" };
+
         if (EpisodeParser.TryParse(fileName, url, out var ep, out double epConf))
         {
             return new MediaInfo
