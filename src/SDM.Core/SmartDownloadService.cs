@@ -363,6 +363,77 @@ public sealed class SmartDownloadService : IDisposable
     /// <summary>How a replaced file is removed. The Windows app sets this to "move to Recycle Bin".</summary>
     public Action<string> RecycleFile { get; set; } = File.Delete;
 
+    // ----- Identify (user picks the series / movie) -----
+
+    /// <summary>TMDB search for the identify window (empty without a TMDB key).</summary>
+    public async Task<IReadOnlyList<TmdbMatch>> SearchTitlesAsync(MediaKind kind, string query, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(Settings.TmdbApiKey) || string.IsNullOrWhiteSpace(query)) return Array.Empty<TmdbMatch>();
+        using var http = HttpClientFactory.CreateApiClient(Settings);
+        return await new TmdbClient(http, Settings.TmdbApiKey.Trim(), Settings.TmdbLanguage)
+            .SearchListAsync(kind, query.Trim(), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Remembers "links from this server folder are this series" (identify window, "remember").</summary>
+    public void RememberServerFolder(Uri sample, MediaIdentity identity)
+    {
+        var rule = PathRule.From(sample, identity);
+        Settings.PathRules.RemoveAll(r => r.Host.Equals(rule.Host, StringComparison.OrdinalIgnoreCase)
+                                          && r.PathPrefix.Equals(rule.PathPrefix, StringComparison.OrdinalIgnoreCase));
+        Settings.PathRules.Add(rule);
+        SettingsStore.Save(Settings);
+    }
+
+    /// <summary>Finished downloads from the same server folder (other episodes of the same show, usually).</summary>
+    public IReadOnlyList<DownloadJob> FindSiblings(DownloadJob job)
+    {
+        string folder = PathRule.ServerFolder(job.Request.Url);
+        return Queue.Jobs.Where(j => !ReferenceEquals(j, job) && j.Status == DownloadStatus.Completed
+                                     && j.FilePath is { } p && File.Exists(p)
+                                     && j.Request.Url.Host.Equals(job.Request.Url.Host, StringComparison.OrdinalIgnoreCase)
+                                     && PathRule.ServerFolder(j.Request.Url).Equals(folder, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    /// <summary>
+    /// "Identify..." on a finished download: moves the file to the folder for the chosen title (renaming it to the
+    /// standard name when that setting is on), updates the entry and asks the media server to scan.
+    /// </summary>
+    public async Task ReidentifyAsync(DownloadJob job, MediaIdentity identity, CancellationToken ct = default)
+    {
+        if (job.Status != DownloadStatus.Completed || job.FilePath is not { } current || !File.Exists(current))
+            throw new InvalidOperationException("The file is not there any more.");
+
+        string original = job.OriginalFileName ?? job.FileName ?? Path.GetFileName(current);
+        // Keep the real extension of the file on disk.
+        if (!Path.GetExtension(original).Equals(Path.GetExtension(current), StringComparison.OrdinalIgnoreCase))
+            original = Path.GetFileNameWithoutExtension(original) + Path.GetExtension(current);
+
+        var suggestion = await Advisor.SuggestWithIdentityAsync(
+            new SuggestRequest(original, job.Request.Url, null, job.Progress.Total), identity, ct).ConfigureAwait(false);
+
+        string name = identity.NoOrganize ? original
+            : Settings.RenameToStandard && suggestion.StandardFileName is { } std ? std
+            : Path.GetFileName(current);
+        string dir = Path.GetFullPath(Path.Combine(Settings.DownloadDirectory, suggestion.Folder));
+        Directory.CreateDirectory(dir);
+        string target = Path.Combine(dir, FileNameHelper.Sanitize(name));
+        if (!string.Equals(Path.GetFullPath(target), Path.GetFullPath(current), StringComparison.OrdinalIgnoreCase))
+        {
+            if (File.Exists(target)) target = FileNameHelper.MakeUnique(target);
+            File.Move(current, target);
+        }
+
+        job.FilePath = target;
+        job.FileName = Path.GetFileName(target);
+        job.Unidentified = false;
+        job.MediaKey = identity.NoOrganize ? null : Duplicates.MediaKey(suggestion.Media);
+        job.Raise();
+
+        try { await Advisor.NotifyFileSavedAsync(target, ct).ConfigureAwait(false); }
+        catch (Exception) when (!ct.IsCancellationRequested) { /* scan is best effort */ }
+    }
+
     /// <summary>
     /// "Schedule" from the card menu: the jobs wait for the scheduler's time window (they start at once if the
     /// window is open now).

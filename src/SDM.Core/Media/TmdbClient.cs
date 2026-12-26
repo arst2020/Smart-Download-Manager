@@ -30,6 +30,29 @@ public sealed class TmdbClient(HttpClient http, string credential, string langua
     public Task<TmdbMatch?> FindMovieAsync(string title, int? year, CancellationToken ct) =>
         SearchAsync("movie", title, year is int y ? $"&year={y}" : "", "title", "release_date", ct);
 
+    /// <summary>Search results for the "identify" window (up to 10, best first).</summary>
+    public async Task<IReadOnlyList<TmdbMatch>> SearchListAsync(MediaKind kind, string title, CancellationToken ct)
+    {
+        bool tv = kind != MediaKind.Movie;
+        var json = await GetAsync($"/search/{(tv ? "tv" : "movie")}?query={Uri.EscapeDataString(title)}&language={language}&include_adult=false", ct)
+            .ConfigureAwait(false);
+        var list = new List<TmdbMatch>();
+        foreach (var r in json["results"]?.AsArray() ?? new JsonArray())
+        {
+            if (r is null || list.Count >= 10) break;
+            string? date = (string?)r[tv ? "first_air_date" : "release_date"];
+            int? year = date is { Length: >= 4 } && int.TryParse(date[..4], out var y) ? y : null;
+            string? poster = (string?)r["poster_path"];
+            list.Add(new TmdbMatch((int)r["id"]!, (string?)r[tv ? "name" : "title"] ?? title, year)
+            {
+                PosterUrl = string.IsNullOrEmpty(poster) ? null : "https://image.tmdb.org/t/p/w92" + poster,
+                IsAnimation = r["genre_ids"] is JsonArray g && g.Any(x => x is JsonValue v && v.TryGetValue<int>(out int id) && id == 16),
+                OriginalLanguage = (string?)r["original_language"],
+            });
+        }
+        return list;
+    }
+
     public async Task<string?> GetEpisodeTitleAsync(int seriesId, int season, int episode, CancellationToken ct)
     {
         try
