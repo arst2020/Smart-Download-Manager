@@ -170,27 +170,8 @@ public sealed class AddDownloadViewModel : ObservableObject
         try
         {
             var (probe, s) = await _service.SuggestAsync(new Uri(Url.Trim()), PageTitle, _cts.Token, Headers);
-            _suggestion = s;
-            _analyzed = true;
-
-            string size = probe.Length is long l ? FileNameHelper.FormatSize(l) : "?";
-            SizeText = size;
             ProbeLength = probe.Length;
-            Details = $"{Loc.Get("Kind_" + s.Media.Kind)} · {size}";
-            Source = $"{Loc.Get("DetectedBy")}: {s.Media.Source}"
-                     + (s.Library is { } lib ? $" · {Loc.Get("Library")}: {lib.Server} – {lib.Name}" : "")
-                     + (s.RuleName is { } rule ? $" · {Loc.Get("Rule")}: {rule}" : "");
-
-            Folder = Resolve(s.Folder);
-            FolderOptions = new[] { new FolderOption("★ " + Loc.Get("Suggestion"), s.Folder) }.Concat(s.Alternatives).ToList();
-            _selectedOption = FolderOptions[0];
-            FileName = RenameToStandard && CanRename ? StandardName : OriginalName;
-            Warning = s.Unidentified
-                ? string.Format(Loc.Get(s.Media.NotFoundOnTmdb ? "UnidentifiedTmdb" : "UnidentifiedUnsure"), s.Media.Title ?? "?")
-                  + (_service.LastSuggestWarning is { } w ? "\n" + w : "")
-                : _service.LastSuggestWarning;
-            Status = "";
-            OnPropertyChanged(string.Empty);
+            ApplySuggestion(s, probe.Length is long l ? FileNameHelper.FormatSize(l) : "?");
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException)
         {
@@ -223,6 +204,47 @@ public sealed class AddDownloadViewModel : ObservableObject
             PageTitle = PageTitle,
         };
     }
+
+    private void ApplySuggestion(SaveSuggestion s, string size)
+    {
+        _suggestion = s;
+        _analyzed = true;
+        SizeText = size;
+        Details = $"{Loc.Get("Kind_" + s.Media.Kind)} · {size}";
+        Source = $"{Loc.Get("DetectedBy")}: {s.Media.Source}"
+                 + (s.Library is { } lib ? $" · {Loc.Get("Library")}: {lib.Server} – {lib.Name}" : "")
+                 + (s.RuleName is { } rule ? $" · {Loc.Get("Rule")}: {rule}" : "");
+
+        Folder = Resolve(s.Folder);
+        FolderOptions = new[] { new FolderOption("★ " + Loc.Get("Suggestion"), s.Folder) }.Concat(s.Alternatives).ToList();
+        _selectedOption = FolderOptions[0];
+        FileName = RenameToStandard && CanRename ? StandardName : OriginalName;
+        Warning = s.Unidentified
+            ? string.Format(Loc.Get(s.Media.NotFoundOnTmdb ? "UnidentifiedTmdb" : "UnidentifiedUnsure"), s.Media.Title ?? "?")
+              + (_service.LastSuggestWarning is { } w ? "\n" + w : "")
+            : _service.LastSuggestWarning;
+        Status = "";
+        OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>Opens the identify window (set by the main window).</summary>
+    public Func<IdentifyViewModel, (MediaIdentity? Identity, bool Remember)>? ShowIdentify { get; set; }
+
+    /// <summary>"Which series is this?…": the user picks the title; folder and name are rebuilt from it.</summary>
+    public async Task IdentifyAsync()
+    {
+        if (ShowIdentify is null || !Uri.TryCreate(Url.Trim(), UriKind.Absolute, out var url)) return;
+        string query = _suggestion is { Unidentified: false, Media.Title: { } t } ? t
+            : SDM.Core.Classification.EpisodeParser.FromUrlPath(url)?.Show ?? Path.GetFileNameWithoutExtension(OriginalName).Replace('.', ' ');
+        var vm = new IdentifyViewModel(_service, query, _suggestion?.Media.Kind ?? MediaKind.Series, 1, url);
+        var (identity, remember) = ShowIdentify(vm);
+        if (identity is null) return;
+        var s = await _service.Advisor.SuggestWithIdentityAsync(new SuggestRequest(OriginalName, url, null, ProbeLength), identity);
+        ApplySuggestion(s, SizeText);
+        if (remember) _service.RememberServerFolder(url, identity);
+    }
+
+    public bool CanIdentify => _analyzed && SDM.Core.Media.SubtitleSearch.IsVideo(OriginalName);
 
     /// <summary>Size reported by the server (for the duplicate window).</summary>
     public long? ProbeLength { get; private set; }

@@ -303,4 +303,29 @@
   <data name="UnidentifiedTip" xml:space="preserve"><value>عنوان تأیید نشد؛ برای همین پوشهٔ سریال/فصل ساخته نشد و فایل با اسم خودش در پوشهٔ Video ذخیره شد.</value></data>
   <data name="UnidentifiedTmdb" xml:space="preserve"><value>⚠ «{0}» در TMDB پیدا نشد؛ بدون ساختن پوشهٔ سریال در پوشهٔ Video ذخیره می‌شود. اگر می‌دانید کجا باید برود، پوشه را خودتان انتخاب کنید.</value></data>
   <data name="UnidentifiedUnsure" xml:space="preserve"><value>⚠ مطمئن نیستم «{0}» چیست؛ بدون ساختن پوشهٔ سریال در پوشهٔ Video ذخیره می‌شود. اگر می‌دانید کجا باید برود، پوشه را خودتان انتخاب کنید.</value></data>
+  <data name="Year" xml:space="preserve"><value>سال</value></data>
+  <data name="Searching" xml:space="preserve"><value>در حال جستجو…</value></data>
+  <data name="IdentifyHeading" xml:space="preserve"><value>این کدام سریال یا فیلم است؟</value></data>
+  <data name="IdentifyHeadingN" xml:space="preserve"><value>این {0} فایل کدام سریال یا فیلم هستند؟</value></data>
+  <data name="IdentifyNoTmdb" xml:space="preserve"><value>برای جستجو، کلید TMDB را در تنظیمات وارد کنید؛ فعلاً اسم را پایین بنویسید.</value></data>
+  <data name="IdentifyFromTmdb" xml:space="preserve"><value>جستجو در TMDB</value></data>
+  <data name="IdentifyManual" xml:space="preserve"><value>یا اسم (و سال) را بنویسید</value></data>
+  <data name="IdentifyPlain" xml:space="preserve"><value>سریال یا فیلم نیست: بدون پوشه‌بندی در Video ذخیره شود</value></data>
+  <data name="IdentifyFolder" xml:space="preserve"><value>در این پوشه ذخیره شود</value></data>
+  <data name="IdentifyApply" xml:space="preserve"><value>اعمال</value></data>
+  <data name="IdentifyRemember" xml:space="preserve"><value>برای لینک‌های {0} به خاطر بسپار</value></data>
+  <data name="IdentifyNoResults" xml:space="preserve"><value>در TMDB پیدا نشد — املای دیگری امتحان کنید یا اسم را پایین بنویسید.</value></data>
+  <data name="IdentifyAutoLibrary" xml:space="preserve"><value>(انتخاب خودکار)</value></data>
+  <data name="IdentifyButton" xml:space="preserve"><value>تعیین سریال / فیلم…</value></data>
+  <data name="IdentifySiblings" xml:space="preserve"><value>{0} فایل تمام‌شدهٔ دیگر از همین پوشهٔ سرور هست. آن‌ها هم به همین سریال منتقل شوند؟</value></data>
+  <data name="GroupUnidentified" xml:space="preserve"><value>! شناسایی نشد — {0}</value></data>
+  <data name="GroupIdentify" xml:space="preserve"><value>تعیین…</value></data>
+  <data name="GroupChange" xml:space="preserve"><value>تغییر…</value></data>
+  <data name="GroupDetail" xml:space="preserve"><value>{0} فایل ← {1}</value></data>
+  <data name="SetSeries" xml:space="preserve"><value>تعیین سریال / فیلم…</value></data>
+  <data name="MoveToGroup" xml:space="preserve"><value>انتقال به گروه</value></data>
+  <data name="PathRulesTitle" xml:space="preserve"><value>پوشه‌های سرور یادگرفته‌شده</value></data>
+  <data name="PathRulesHint" xml:space="preserve"><value>لینک‌های این پوشه‌ها به‌عنوان سریالی که انتخاب کردید ذخیره می‌شوند («به خاطر بسپار» در پنجرهٔ تعیین سریال).</value></data>
+  <data name="PathRuleSource" xml:space="preserve"><value>پوشهٔ سرور</value></data>
+  <data name="PathRuleTarget" xml:space="preserve"><value>ذخیره به‌عنوان</value></data>
 </root>

@@ -144,6 +144,8 @@ public sealed class SettingsViewModel : ObservableObject
             SelectedRule = row;
         });
         DeleteRuleCommand = new RelayCommand(() => Rules.Remove(SelectedRule!), () => SelectedRule is not null);
+        foreach (var r in settings.PathRules) PathRules.Add(new PathRuleRow(r));
+        DeletePathRuleCommand = new RelayCommand(() => PathRules.Remove(SelectedPathRule!), () => SelectedPathRule is not null);
         TestAiCommand = new RelayCommand(async () => await TestAiAsync(), () => AiProvider != AiProvider.None);
         TestTmdbCommand = new RelayCommand(async () => await TestTmdbAsync(), () => !string.IsNullOrWhiteSpace(TmdbApiKey));
         TestServerCommand = new RelayCommand(async () => await TestServerAsync(), () => ServerType != MediaServerType.None);
@@ -324,6 +326,12 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand BrowseRuleCommand { get; }
     public RelayCommand AddRuleCommand { get; }
     public RelayCommand DeleteRuleCommand { get; }
+
+    /// <summary>Learned "server folder = series" rules (from the identify window); can only be deleted here.</summary>
+    public ObservableCollection<PathRuleRow> PathRules { get; } = new();
+    private PathRuleRow? _selectedPathRule;
+    public PathRuleRow? SelectedPathRule { get => _selectedPathRule; set => Set(ref _selectedPathRule, value); }
+    public RelayCommand DeletePathRuleCommand { get; }
     public RelayCommand TestAiCommand { get; }
     public RelayCommand TestTmdbCommand { get; }
     public RelayCommand TestServerCommand { get; }
@@ -368,6 +376,7 @@ public sealed class SettingsViewModel : ObservableObject
             Type = ServerType, Url = ServerUrl.Trim(), ApiKey = ServerApiKey.Trim(), RefreshAfterDownload = ServerRefresh
         },
         Queues = QueueRows.Where(q => !string.IsNullOrWhiteSpace(q.Name)).Select(q => q.ToDefinition()).ToList(),
+        PathRules = PathRules.Select(r => r.Rule).ToList(),
         Rules = Rules.Where(r => !string.IsNullOrWhiteSpace(r.Keywords) || !string.IsNullOrWhiteSpace(r.Domains))
                      .Select(r => r.ToRule()).ToList(),
     };
@@ -426,3 +435,12 @@ public sealed class SettingsViewModel : ObservableObject
 }
 
 public sealed record SubtitlePreset(string Name, string Template);
+
+/// <summary>One learned server-folder rule as shown in the settings list.</summary>
+public sealed class PathRuleRow
+{
+    public PathRuleRow(SDM.Core.Media.PathRule rule) => Rule = rule;
+    public SDM.Core.Media.PathRule Rule { get; }
+    public string Source => Rule.Host + Rule.PathPrefix;
+    public string Target => Rule.ToIdentity().Describe() + (Rule.LibraryName is { } l ? $" · {l}" : "");
+}

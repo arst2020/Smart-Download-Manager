@@ -28,6 +28,7 @@ public sealed class BatchItemViewModel : ObservableObject
         Url = url;
         _title = FileNameHelper.FromUrl(url) ?? url.Host;
         _tag = Loc.Get("Analyzing");
+        GroupTitle = Loc.Get("Analyzing");
     }
 
     public Uri Url { get; }
@@ -57,13 +58,32 @@ public sealed class BatchItemViewModel : ObservableObject
         Tag = Loc.Get("DupTag");
     }
 
-    internal void Fill(ProbeResult probe, SaveSuggestion s, string downloadDir)
+    /// <summary>Group in the window: same series / movie, or (not identified) same folder on the server.</summary>
+    public string GroupKey { get; private set; } = "~pending";
+    public string GroupTitle { get; private set; } = "";
+    public bool IsUnidentified => Suggestion?.Unidentified == true;
+
+    /// <summary>The file name to classify with (server name once known).</summary>
+    public string FileName => Suggestion?.OriginalFileName ?? FileNameHelper.FromUrl(Url) ?? Url.Host;
+
+    /// <summary>The series / movie this row is filed as, to copy to other rows ("move to group").</summary>
+    public MediaIdentity? Identity => Suggestion is not { } s ? null
+        : s.Unidentified ? null
+        : s.Media.Kind is MediaKind.Series or MediaKind.Movie && !string.IsNullOrWhiteSpace(s.Media.Title)
+            ? new MediaIdentity { Kind = s.Media.Kind, Title = s.Media.Title, Year = s.Media.Year, TmdbId = s.Media.TmdbId, LibraryName = s.Library?.Name }
+            : null;
+
+    internal void Fill(ProbeResult probe, SaveSuggestion s, string downloadDir) => Fill(probe.Length, s, downloadDir);
+
+    internal void Fill(long? bytes, SaveSuggestion s, string downloadDir)
     {
         Suggestion = s;
-        Bytes = probe.Length;
+        Bytes = bytes;
+        (GroupKey, GroupTitle) = GroupOf(s, Url);
+        OnPropertyChanged(nameof(IsUnidentified));
         Title = s.Describe();
         Destination = Path.GetFullPath(Path.Combine(downloadDir, s.Folder));
-        Size = probe.Length is long l ? FileNameHelper.FormatSize(l) : "?";
+        Size = bytes is long l ? FileNameHelper.FormatSize(l) : "?";
         KindKey = s.Media.Kind switch
         {
             MediaKind.Series => "Series", MediaKind.Movie => "Movie", MediaKind.Music => "Music",
@@ -74,16 +94,64 @@ public sealed class BatchItemViewModel : ObservableObject
             MediaKind.Series => "TV", MediaKind.Movie => "M", MediaKind.Music => "♪",
             _ => Path.GetExtension(s.OriginalFileName).TrimStart('.').ToUpperInvariant() is { Length: > 0 and <= 4 } e ? e : "FILE"
         };
-        Tag = Loc.Get("Kind_" + s.Media.Kind);
+        Tag = s.Unidentified ? "! " + Loc.Get("Unidentified") : Loc.Get("Kind_" + s.Media.Kind);
         IsBusy = false;
+    }
+
+    private static (string Key, string Title) GroupOf(SaveSuggestion s, Uri url)
+    {
+        var m = s.Media;
+        if (s.Unidentified)
+            return ($"?|{url.Host}{PathRule.ServerFolder(url)}".ToLowerInvariant(),
+                string.Format(Loc.Get("GroupUnidentified"), url.Host + PathRule.ServerFolder(url)));
+        if (m.Kind is MediaKind.Series or MediaKind.Movie && !string.IsNullOrWhiteSpace(m.Title))
+            return ($"{(m.Kind == MediaKind.Series ? "s" : "m")}|{SDM.Core.Engine.Duplicates.MediaKey(m with { Episode = 1, Season = 1 }) ?? m.Title}|{m.Year}".ToLowerInvariant(),
+                m.Year is int y ? $"{m.Title} ({y})" : m.Title!);
+        return ($"~{m.Kind}", Loc.Get("Kind_" + m.Kind));
     }
 
     internal void Fail(string message)
     {
+        GroupKey = "~failed";
+        GroupTitle = Loc.Get("Status_Failed");
         Tag = Loc.Get("Status_Failed");
         Destination = message;
         Include = false;
         IsBusy = false;
+    }
+}
+
+/// <summary>A group of rows in the batch window (one series, one movie, one unknown server folder, …).</summary>
+public sealed class BatchGroupViewModel : ObservableObject
+{
+    private string _title;
+
+    public BatchGroupViewModel(string key, string title, BatchAddViewModel owner)
+    {
+        Key = key;
+        _title = title;
+        IdentifyCommand = new RelayCommand(() => owner.IdentifyGroup(this));
+    }
+
+    public string Key { get; }
+    public string Title { get => _title; set => Set(ref _title, value); }
+    public ObservableCollection<BatchItemViewModel> Items { get; } = new();
+    public RelayCommand IdentifyCommand { get; }
+
+    public bool IsUnidentified => Key.StartsWith('?');
+    public bool IsSeries => Key.StartsWith("s|");
+    public bool IsMovie => Key.StartsWith("m|");
+    public bool CanIdentify => !Key.StartsWith("~failed") && Items.Any(i => SDM.Core.Media.SubtitleSearch.IsVideo(i.FileName));
+    public string ButtonText => Loc.Get(IsUnidentified ? "GroupIdentify" : "GroupChange");
+
+    /// <summary>"8 files · D:\…\Dark (2017)\Season 01" (first destination).</summary>
+    public string Detail => string.Format(Loc.Get("GroupDetail"), Items.Count,
+        Items.Select(i => i.Destination).FirstOrDefault(d => !string.IsNullOrEmpty(d)) ?? "");
+
+    public void Refresh()
+    {
+        foreach (var n in new[] { nameof(Detail), nameof(CanIdentify), nameof(ButtonText), nameof(IsUnidentified), nameof(IsSeries), nameof(IsMovie) })
+            OnPropertyChanged(n);
     }
 }
 
@@ -111,6 +179,7 @@ public sealed class BatchAddViewModel : ObservableObject
         Duplicates = links.Duplicates;
         foreach (var url in links.Links) Items.Add(new BatchItemViewModel(url));
         foreach (var item in Items) item.PropertyChanged += (_, _) => UpdateSummary();
+        foreach (var item in Items) Regroup(item);
 
         SelectAllCommand = new RelayCommand(() =>
         {
@@ -124,6 +193,82 @@ public sealed class BatchAddViewModel : ObservableObject
 
     public ObservableCollection<BatchItemViewModel> Items { get; } = new();
     public int Duplicates { get; private set; }
+
+    /// <summary>Rows grouped by series / movie / unknown server folder (what the window shows).</summary>
+    public ObservableCollection<BatchGroupViewModel> Groups { get; } = new();
+
+    /// <summary>Opens the identify window (set by the main window); returns the answer and "remember".</summary>
+    public Func<IdentifyViewModel, (MediaIdentity? Identity, bool Remember)>? ShowIdentify { get; set; }
+
+    /// <summary>Moves a row to the group its current suggestion belongs to (creating / removing groups).</summary>
+    private void Regroup(BatchItemViewModel item)
+    {
+        var old = Groups.FirstOrDefault(g => g.Items.Contains(item));
+        if (old?.Key == item.GroupKey) { old.Refresh(); return; }
+        old?.Items.Remove(item);
+        if (old is { Items.Count: 0 }) Groups.Remove(old);
+        else old?.Refresh();
+
+        var group = Groups.FirstOrDefault(g => g.Key == item.GroupKey);
+        if (group is null)
+        {
+            group = new BatchGroupViewModel(item.GroupKey, item.GroupTitle, this);
+            // Unidentified groups first (they need attention), then series / movies, then the rest.
+            int rank(string k) => k.StartsWith('?') ? 0 : k.StartsWith("~") ? 2 : 1;
+            int index = Groups.TakeWhile(g => rank(g.Key) <= rank(group.Key)).Count();
+            Groups.Insert(index, group);
+        }
+        group.Items.Add(item);
+        group.Refresh();
+        OnPropertyChanged(nameof(TargetGroups));
+    }
+
+    /// <summary>Other groups a row can be moved to (series and movies).</summary>
+    public IReadOnlyList<BatchGroupViewModel> TargetGroups => Groups.Where(g => g.IsSeries || g.IsMovie).ToList();
+
+    /// <summary>"Change / Identify…" on a group: one answer for all its files.</summary>
+    public void IdentifyGroup(BatchGroupViewModel group) => _ = IdentifyAsync(group.Items.ToList(), group.IsUnidentified ? "" : group.Title);
+
+    /// <summary>Right-click "Set series…" on one row.</summary>
+    public void IdentifyItem(BatchItemViewModel item) => _ = IdentifyAsync(new[] { item }, item.Identity?.Title ?? "");
+
+    /// <summary>Right-click "Move to group": gives the row the group's series / movie.</summary>
+    public void MoveToGroup(BatchItemViewModel item, BatchGroupViewModel target)
+    {
+        if (target.Items.FirstOrDefault()?.Identity is { } id) _ = ApplyAsync(new[] { item }, id, remember: false);
+    }
+
+    private async Task IdentifyAsync(IReadOnlyList<BatchItemViewModel> items, string query)
+    {
+        if (ShowIdentify is null || items.Count == 0) return;
+        if (string.IsNullOrWhiteSpace(query))
+            query = SDM.Core.Classification.EpisodeParser.FromUrlPath(items[0].Url)?.Show
+                    ?? Path.GetFileNameWithoutExtension(items[0].FileName).Replace('.', ' ');
+        var kind = items[0].Suggestion?.Media.Kind == MediaKind.Movie ? MediaKind.Movie : MediaKind.Series;
+        var vm = new IdentifyViewModel(_service, query, kind, items.Count, items[0].Url);
+        var (identity, remember) = ShowIdentify(vm);
+        if (identity is not null) await ApplyAsync(items, identity, remember);
+    }
+
+    private async Task ApplyAsync(IReadOnlyList<BatchItemViewModel> items, MediaIdentity identity, bool remember)
+    {
+        foreach (var item in items)
+        {
+            try
+            {
+                var s = await _service.Advisor.SuggestWithIdentityAsync(
+                    new SuggestRequest(item.FileName, item.Url, null, item.Bytes), identity, CancellationToken.None);
+                item.Fill(item.Bytes, s, _service.Settings.DownloadDirectory);
+                Regroup(item);
+            }
+            catch (HttpRequestException) { /* keep the old suggestion */ }
+        }
+        if (remember)
+            foreach (var url in items.Select(i => i.Url).GroupBy(u => u.Host + PathRule.ServerFolder(u)).Select(g => g.First()))
+                _service.RememberServerFolder(url, identity);
+        foreach (var g in Groups) g.Title = g.Items.FirstOrDefault()?.GroupTitle ?? g.Title;
+        UpdateSummary();
+    }
 
     public RelayCommand SelectAllCommand { get; }
     public RelayCommand PasteAgainCommand { get; }
@@ -175,7 +320,7 @@ public sealed class BatchAddViewModel : ObservableObject
                 // show's folder, so it is only used when there is a single link.
                 string? title = Items.Count == 1 ? _pageTitle : null;
                 var (probe, s) = await _service.SuggestAsync(item.Url, title, cts.Token, _headers);
-                Application.Current?.Dispatcher.Invoke(() => item.Fill(probe, s, _service.Settings.DownloadDirectory));
+                Application.Current?.Dispatcher.Invoke(() => { item.Fill(probe, s, _service.Settings.DownloadDirectory); Regroup(item); });
                 var duplicates = _service.FindDuplicates(new DuplicateQuery
                 {
                     Url = item.Url,
@@ -188,7 +333,7 @@ public sealed class BatchAddViewModel : ObservableObject
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException)
             {
-                Application.Current?.Dispatcher.Invoke(() => item.Fail(ex.Message));
+                Application.Current?.Dispatcher.Invoke(() => { item.Fail(ex.Message); Regroup(item); });
             }
             finally
             {
@@ -210,6 +355,7 @@ public sealed class BatchAddViewModel : ObservableObject
             var item = new BatchItemViewModel(url);
             item.PropertyChanged += (_, _) => UpdateSummary();
             Items.Add(item);
+            Regroup(item);
             added.Add(item);
         }
         OnPropertyChanged(nameof(Header));

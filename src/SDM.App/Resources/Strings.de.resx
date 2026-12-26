@@ -303,4 +303,29 @@
   <data name="UnidentifiedTip" xml:space="preserve"><value>Titel nicht bestätigt: keine Serien-/Staffelordner, unter eigenem Namen im Video-Ordner gespeichert.</value></data>
   <data name="UnidentifiedTmdb" xml:space="preserve"><value>⚠ „{0}“ wurde bei TMDB nicht gefunden: Speicherung im Video-Ordner ohne Serienordner. Wählen Sie selbst einen Ordner, wenn Sie wissen, wohin es gehört.</value></data>
   <data name="UnidentifiedUnsure" xml:space="preserve"><value>⚠ Unsicher, was „{0}“ ist: Speicherung im Video-Ordner ohne Serienordner. Wählen Sie selbst einen Ordner, wenn Sie wissen, wohin es gehört.</value></data>
+  <data name="Year" xml:space="preserve"><value>Jahr</value></data>
+  <data name="Searching" xml:space="preserve"><value>Suche …</value></data>
+  <data name="IdentifyHeading" xml:space="preserve"><value>Welche Serie oder welcher Film ist das?</value></data>
+  <data name="IdentifyHeadingN" xml:space="preserve"><value>Zu welcher Serie / welchem Film gehören diese {0} Dateien?</value></data>
+  <data name="IdentifyNoTmdb" xml:space="preserve"><value>Für die Suche einen TMDB-Schlüssel in den Einstellungen eintragen; bis dahin den Namen unten eingeben.</value></data>
+  <data name="IdentifyFromTmdb" xml:space="preserve"><value>In TMDB suchen</value></data>
+  <data name="IdentifyManual" xml:space="preserve"><value>Oder Namen (und Jahr) eingeben</value></data>
+  <data name="IdentifyPlain" xml:space="preserve"><value>Keine Serie / kein Film: ohne Ordner unter Video speichern</value></data>
+  <data name="IdentifyFolder" xml:space="preserve"><value>In diesem Ordner speichern</value></data>
+  <data name="IdentifyApply" xml:space="preserve"><value>Übernehmen</value></data>
+  <data name="IdentifyRemember" xml:space="preserve"><value>Für Links aus {0} merken</value></data>
+  <data name="IdentifyNoResults" xml:space="preserve"><value>Bei TMDB nichts gefunden — andere Schreibweise versuchen oder Namen unten eingeben.</value></data>
+  <data name="IdentifyAutoLibrary" xml:space="preserve"><value>(automatisch wählen)</value></data>
+  <data name="IdentifyButton" xml:space="preserve"><value>Serie / Film festlegen …</value></data>
+  <data name="IdentifySiblings" xml:space="preserve"><value>{0} weitere fertige Datei(en) stammen aus demselben Server-Ordner. Ebenfalls dieser Serie zuordnen?</value></data>
+  <data name="GroupUnidentified" xml:space="preserve"><value>! Nicht erkannt — {0}</value></data>
+  <data name="GroupIdentify" xml:space="preserve"><value>Festlegen …</value></data>
+  <data name="GroupChange" xml:space="preserve"><value>Ändern …</value></data>
+  <data name="GroupDetail" xml:space="preserve"><value>{0} Datei(en) → {1}</value></data>
+  <data name="SetSeries" xml:space="preserve"><value>Serie / Film festlegen …</value></data>
+  <data name="MoveToGroup" xml:space="preserve"><value>In Gruppe verschieben</value></data>
+  <data name="PathRulesTitle" xml:space="preserve"><value>Gelernte Server-Ordner</value></data>
+  <data name="PathRulesHint" xml:space="preserve"><value>Links aus diesen Ordnern werden der gewählten Serie zugeordnet („Merken“ im Festlegen-Fenster).</value></data>
+  <data name="PathRuleSource" xml:space="preserve"><value>Server-Ordner</value></data>
+  <data name="PathRuleTarget" xml:space="preserve"><value>Zugeordnet als</value></data>
 </root>

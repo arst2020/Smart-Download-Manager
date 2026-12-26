@@ -10,6 +10,7 @@ using SDM.App.Themes;
 using SDM.App.Views;
 using SDM.Core;
 using SDM.Core.Browser;
+using SDM.Core.Media;
 using SDM.Core.Media.Ai;
 using SDM.Core.Models;
 using SDM.Core.Engine;
@@ -51,6 +52,7 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ClearCompletedCommand { get; }
     public RelayCommand StartAllCommand { get; }
     public RelayCommand ScheduleItemCommand { get; }
+    public RelayCommand IdentifyItemCommand { get; }
     public RelayCommand InstallUpdateCommand { get; }
     public RelayCommand DismissUpdateCommand { get; }
     public RelayCommand UpdateNotesCommand { get; }
@@ -149,6 +151,8 @@ public sealed class MainViewModel : ObservableObject
         SettingsCommand = new RelayCommand(() => ShowSettings());
         ManageQueuesCommand = new RelayCommand(() => ShowSettings(SettingsViewModel.QueuesTab));
         ScheduleCommand = new RelayCommand(ShowScheduler);
+        IdentifyItemCommand = new RelayCommand(async p => { if (Item(p) is { } item) await IdentifyFinishedAsync(item); },
+            p => Item(p) is { CanIdentify: true });
         // Card menu "Schedule": without a time window yet, the scheduler opens first.
         ScheduleItemCommand = new RelayCommand(p =>
         {
@@ -530,6 +534,7 @@ public sealed class MainViewModel : ObservableObject
         var vm = new AddDownloadViewModel(_service) { Url = url ?? "", Headers = headers, PageTitle = pageTitle };
         if (!string.IsNullOrWhiteSpace(browserFileName)) vm.FileName = browserFileName;
         var window = new AddDownloadWindow { DataContext = vm, Owner = Owner };
+        vm.ShowIdentify = ivm => IdentifyWindow.Ask(window, ivm);
         if (window.ShowDialog() != true || !Uri.TryCreate(vm.Url.Trim(), UriKind.Absolute, out var uri)) return;
 
         if (vm.BuildRule() is { } rule)
@@ -551,6 +556,7 @@ public sealed class MainViewModel : ObservableObject
     {
         var vm = new BatchAddViewModel(_service, links, headers, pageTitle);
         var window = new BatchAddWindow { DataContext = vm, Owner = Owner };
+        vm.ShowIdentify = ivm => IdentifyWindow.Ask(window, ivm);
         if (window.ShowDialog() != true) return;
 
         // Rows the user ticked although they are duplicates: one question for all of them.
@@ -570,6 +576,43 @@ public sealed class MainViewModel : ObservableObject
         }
         vm.Commit(skip);
         if (vm.Scheduled) EnsureScheduleEnabled();
+    }
+
+    // ----- Identify a finished download -----
+
+    /// <summary>
+    /// "Which series / movie is this?…" on a finished download: moves and renames the file to the chosen title;
+    /// offers to do the same for other finished files from the same server folder.
+    /// </summary>
+    private async Task IdentifyFinishedAsync(DownloadItemViewModel item)
+    {
+        var job = item.Job;
+        string query = job.Unidentified ? (SDM.Core.Classification.EpisodeParser.FromUrlPath(job.Request.Url)?.Show
+                                            ?? Path.GetFileNameWithoutExtension(job.OriginalFileName ?? job.FileName ?? "").Replace('.', ' '))
+                                        : item.Title;
+        var vm = new IdentifyViewModel(_service, query, job.MediaKey?.StartsWith("movie|") == true ? MediaKind.Movie : MediaKind.Series, 1, job.Request.Url);
+        var (identity, remember) = IdentifyWindow.Ask(Owner, vm);
+        if (identity is null) return;
+
+        var targets = new List<SDM.Core.Engine.DownloadJob> { job };
+        var siblings = _service.FindSiblings(job);
+        if (siblings.Count > 0 && MessageBox.Show(Owner!, string.Format(Loc.Get("IdentifySiblings"), siblings.Count),
+                Loc.Get("IdentifyHeading"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            targets.AddRange(siblings);
+
+        var errors = new List<string>();
+        foreach (var j in targets)
+        {
+            try { await _service.ReidentifyAsync(j, identity); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                errors.Add($"{j.FileName}: {ex.Message}");
+            }
+        }
+        if (remember) _service.RememberServerFolder(job.Request.Url, identity);
+        RefreshLists();
+        if (errors.Count > 0)
+            MessageBox.Show(Owner!, string.Join("\n", errors), Loc.Get("IdentifyHeading"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     // ----- Duplicates -----
