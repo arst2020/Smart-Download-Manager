@@ -86,36 +86,77 @@
             </WrapPanel>
         </Border>
 
-        <!-- Links -->
-        <ListBox Style="{StaticResource CardList}" ItemsSource="{Binding Items}" Padding="14,10">
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem" BasedOn="{StaticResource BareItem}">
-                    <Setter Property="Margin" Value="0,0,0,6" />
-                </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <Border Style="{StaticResource InsetCard}" Padding="10">
-                        <DockPanel>
-                            <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Include}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                      AutomationProperties.Name="{Binding Title}" />
-                            <Border DockPanel.Dock="Left" Style="{StaticResource KindBadge}" Tag="{Binding KindKey}" Width="34" Height="34" CornerRadius="9">
-                                <TextBlock Text="{Binding Badge}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <!-- Links, grouped by series / movie / unknown server folder -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10">
+            <ItemsControl ItemsSource="{Binding Groups}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,14">
+                            <!-- Group header -->
+                            <Border CornerRadius="10" Padding="12,8" Margin="0,0,0,6" Background="{DynamicResource OtherBgBrush}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsUnidentified}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource WarningBgBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Command="{Binding IdentifyCommand}" Content="{Binding ButtonText}" VerticalAlignment="Center"
+                                            Visibility="{Binding CanIdentify, Converter={StaticResource BoolToVis}}" />
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
                             </Border>
-                            <Border DockPanel.Dock="Right" Style="{StaticResource StatusTag}" Tag="{Binding KindKey}" VerticalAlignment="Center" Margin="12,0,0,0">
-                                <TextBlock Text="{Binding Tag}" />
-                            </Border>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" FontSize="12" Foreground="{DynamicResource Text2Brush}"
-                                       MinWidth="64" TextAlignment="Right" VerticalAlignment="Center" FlowDirection="LeftToRight" />
-                            <StackPanel Margin="12,0">
-                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding Destination}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                           FlowDirection="LeftToRight" HorizontalAlignment="Left" ToolTip="{Binding Destination}" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+                            <!-- Rows -->
+                            <ItemsControl ItemsSource="{Binding Items}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource InsetCard}" Padding="10" Margin="0,0,0,6"
+                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                            <Border.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="{Binding [SetSeries], Source={x:Static loc:Loc.Instance}}" Click="OnIdentifyItem" />
+                                                    <MenuItem Header="{Binding [MoveToGroup], Source={x:Static loc:Loc.Instance}}"
+                                                              ItemsSource="{Binding PlacementTarget.Tag.TargetGroups, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                                                        <MenuItem.ItemContainerStyle>
+                                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                                <Setter Property="Header" Value="{Binding Title}" />
+                                                                <EventSetter Event="Click" Handler="OnMoveToGroup" />
+                                                            </Style>
+                                                        </MenuItem.ItemContainerStyle>
+                                                    </MenuItem>
+                                                </ContextMenu>
+                                            </Border.ContextMenu>
+                                            <DockPanel>
+                                                <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Include}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                          AutomationProperties.Name="{Binding Title}" />
+                                                <Border DockPanel.Dock="Left" Style="{StaticResource KindBadge}" Tag="{Binding KindKey}" Width="34" Height="34" CornerRadius="9">
+                                                    <TextBlock Text="{Binding Badge}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <Border DockPanel.Dock="Right" Style="{StaticResource StatusTag}" Tag="{Binding KindKey}" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                    <TextBlock Text="{Binding Tag}" />
+                                                </Border>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" FontSize="12" Foreground="{DynamicResource Text2Brush}"
+                                                           MinWidth="64" TextAlignment="Right" VerticalAlignment="Center" FlowDirection="LeftToRight" />
+                                                <StackPanel Margin="12,0">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Destination}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                               FlowDirection="LeftToRight" HorizontalAlignment="Left" ToolTip="{Binding Destination}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
     </DockPanel>
 </Window>

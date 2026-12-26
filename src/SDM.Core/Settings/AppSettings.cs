@@ -25,6 +25,9 @@ public sealed class AppSettings
     public ScheduleSettings Schedule { get; set; } = new();
 
     /// <summary>Remember the download list between runs.</summary>
+    /// <summary>Learned "this server folder = this series" rules (from the identify window).</summary>
+    public List<SDM.Core.Media.PathRule> PathRules { get; set; } = new();
+
     /// <summary>What to do when a download already exists (Ask = show the duplicate window).</summary>
     public SDM.Core.Engine.DuplicateAction DuplicateAction { get; set; } = SDM.Core.Engine.DuplicateAction.Ask;
 

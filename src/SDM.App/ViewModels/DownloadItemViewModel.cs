@@ -123,6 +123,9 @@ public sealed class DownloadItemViewModel : ObservableObject
 
     /// <summary>Yellow "!" on the card: the title couldn't be confirmed, so it was saved as plain video.</summary>
     public bool IsUnidentified => Job.Unidentified;
+
+    /// <summary>"Which series / movie is this?…" is offered for finished video files.</summary>
+    public bool CanIdentify => FileExists && SDM.Core.Media.SubtitleSearch.IsVideo(Job.FilePath);
     public bool FileExists => IsCompleted && Job.FilePath is { } p && File.Exists(p);
     public bool CanExtract => FileExists && ArchiveExtractor.CanExtract(Job.FilePath!);
     public bool CanPause => Job.Status is DownloadStatus.Queued or DownloadStatus.Probing or DownloadStatus.Downloading;

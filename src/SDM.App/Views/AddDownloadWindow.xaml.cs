@@ -22,6 +22,11 @@ public partial class AddDownloadWindow : Window
 
     private void OnSchedule(object sender, RoutedEventArgs e) => Finish(scheduled: true);
 
+    private async void OnIdentify(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is AddDownloadViewModel vm) await vm.IdentifyAsync();
+    }
+
     private void OnLater(object sender, RoutedEventArgs e) => Finish(scheduled: false, later: true);
 
     private void Finish(bool scheduled, bool later = false)

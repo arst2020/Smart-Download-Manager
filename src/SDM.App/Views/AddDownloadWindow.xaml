@@ -71,6 +71,9 @@
                             </StackPanel>
                             <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
                                        Visibility="{Binding Warning, Converter={StaticResource NullToCollapsed}}" />
+                            <Button HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,4" Click="OnIdentify"
+                                    Visibility="{Binding CanIdentify, Converter={StaticResource BoolToVis}}"
+                                    Content="{Binding [IdentifyButton], Source={x:Static loc:Loc.Instance}}" />
                         </StackPanel>
                     </DockPanel>
                 </Border>

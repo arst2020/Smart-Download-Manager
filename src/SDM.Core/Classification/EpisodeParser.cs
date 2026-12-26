@@ -90,6 +90,36 @@ public static partial class EpisodeParser
         return false;
     }
 
+    /// <summary>
+    /// Season and episode for a file whose show the user named: from the usual patterns, or a bare number
+    /// ("01.mp4", "E05", "قسمت 3") with the season from the link's folders (default 1).
+    /// </summary>
+    public static bool TryGetEpisodeNumbers(string fileName, Uri? url, out int season, out int episode)
+    {
+        season = 1;
+        episode = 0;
+        string stem = FileNameHelper.NormalizeDigits(Path.GetFileNameWithoutExtension(fileName));
+        foreach (var (regex, _) in Patterns)
+        {
+            var m = regex.Match(stem);
+            if (!m.Success) continue;
+            episode = int.Parse(m.Groups["e"].Value, CultureInfo.InvariantCulture);
+            season = m.Groups["s"].Success ? int.Parse(m.Groups["s"].Value, CultureInfo.InvariantCulture) : (url is null ? null : FromUrlPath(url)?.Season) ?? 1;
+            return episode > 0;
+        }
+        var bare = BareNumberRegex().Match(stem);
+        if (!bare.Success) bare = TrailingNumberRegex().Match(stem);
+        if (bare.Success && int.TryParse(bare.Groups["e"].Value, out episode) && episode > 0)
+        {
+            season = (url is null ? null : FromUrlPath(url)?.Season) ?? 1;
+            return true;
+        }
+        return false;
+    }
+
+    [GeneratedRegex(@"(?:^|[\s._\-])(?:E|Ep|Episode|قسمت)?[\s._\-]*(?<e>\d{1,3})(?:[\s._\-]*(?:\d{3,4}p|x26[45]|hevc|web.*|bluray.*))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex TrailingNumberRegex();
+
     /// <summary>Show name, season and year found in a link's folders.</summary>
     public sealed record PathHint(string? Show, int? Season, int? Year);
 

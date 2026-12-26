@@ -303,4 +303,29 @@
   <data name="UnidentifiedTip" xml:space="preserve"><value>The title could not be confirmed, so no show/season folders were made: saved in the video folder under its own name.</value></data>
   <data name="UnidentifiedTmdb" xml:space="preserve"><value>⚠ "{0}" was not found on TMDB: it will be saved in the video folder without show folders. Pick a folder yourself if you know where it belongs.</value></data>
   <data name="UnidentifiedUnsure" xml:space="preserve"><value>⚠ Not sure what "{0}" is: it will be saved in the video folder without show folders. Pick a folder yourself if you know where it belongs.</value></data>
+  <data name="Year" xml:space="preserve"><value>Year</value></data>
+  <data name="Searching" xml:space="preserve"><value>Searching…</value></data>
+  <data name="IdentifyHeading" xml:space="preserve"><value>Which series or movie is this?</value></data>
+  <data name="IdentifyHeadingN" xml:space="preserve"><value>Which series or movie are these {0} files?</value></data>
+  <data name="IdentifyNoTmdb" xml:space="preserve"><value>Add a TMDB key in Settings to search; until then type the name below.</value></data>
+  <data name="IdentifyFromTmdb" xml:space="preserve"><value>Search TMDB</value></data>
+  <data name="IdentifyManual" xml:space="preserve"><value>Or type the name (and year)</value></data>
+  <data name="IdentifyPlain" xml:space="preserve"><value>Not a series / movie: save in Video without folders</value></data>
+  <data name="IdentifyFolder" xml:space="preserve"><value>Save in this folder</value></data>
+  <data name="IdentifyApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="IdentifyRemember" xml:space="preserve"><value>Remember for links from {0}</value></data>
+  <data name="IdentifyNoResults" xml:space="preserve"><value>Nothing found on TMDB — try another spelling or type the name below.</value></data>
+  <data name="IdentifyAutoLibrary" xml:space="preserve"><value>(choose automatically)</value></data>
+  <data name="IdentifyButton" xml:space="preserve"><value>Which series / movie?…</value></data>
+  <data name="IdentifySiblings" xml:space="preserve"><value>{0} other finished file(s) came from the same server folder. Move them to the same series too?</value></data>
+  <data name="GroupUnidentified" xml:space="preserve"><value>! Not identified — {0}</value></data>
+  <data name="GroupIdentify" xml:space="preserve"><value>Identify…</value></data>
+  <data name="GroupChange" xml:space="preserve"><value>Change…</value></data>
+  <data name="GroupDetail" xml:space="preserve"><value>{0} file(s) → {1}</value></data>
+  <data name="SetSeries" xml:space="preserve"><value>Set series / movie…</value></data>
+  <data name="MoveToGroup" xml:space="preserve"><value>Move to group</value></data>
+  <data name="PathRulesTitle" xml:space="preserve"><value>Learned server folders</value></data>
+  <data name="PathRulesHint" xml:space="preserve"><value>Links from these folders are filed as the series you chose ("Remember" in the identify window).</value></data>
+  <data name="PathRuleSource" xml:space="preserve"><value>Server folder</value></data>
+  <data name="PathRuleTarget" xml:space="preserve"><value>Filed as</value></data>
 </root>

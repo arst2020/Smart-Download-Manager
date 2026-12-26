@@ -336,6 +336,19 @@
                 <DockPanel Margin="26,22">
                     <TextBlock DockPanel.Dock="Top" Text="{Binding [TabRules], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource Heading}" />
                     <TextBlock DockPanel.Dock="Top" Text="{Binding [RulesHint], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource Muted}" Margin="0,4,0,12" />
+                    <!-- Learned server folders -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                        <TextBlock Text="{Binding [PathRulesTitle], Source={x:Static loc:Loc.Instance}}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding [PathRulesHint], Source={x:Static loc:Loc.Instance}}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,6" />
+                        <DataGrid ItemsSource="{Binding PathRules}" SelectedItem="{Binding SelectedPathRule}" AutoGenerateColumns="False" CanUserAddRows="False"
+                                  IsReadOnly="True" MaxHeight="160">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Binding="{Binding Source}" Width="3*" Header="{Binding [PathRuleSource], Source={x:Static loc:Loc.Instance}}" />
+                                <DataGridTextColumn Binding="{Binding Target}" Width="2*" Header="{Binding [PathRuleTarget], Source={x:Static loc:Loc.Instance}}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <Button HorizontalAlignment="Left" Margin="0,8,0,0" Content="{Binding [DeleteRule], Source={x:Static loc:Loc.Instance}}" Command="{Binding DeletePathRuleCommand}" />
+                    </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
                         <Button Content="{Binding [AddRule], Source={x:Static loc:Loc.Instance}}" Command="{Binding AddRuleCommand}" Margin="0,0,8,0" />
                         <Button Content="{Binding [DeleteRule], Source={x:Static loc:Loc.Instance}}" Command="{Binding DeleteRuleCommand}" Margin="0,0,8,0" />

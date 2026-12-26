@@ -42,6 +42,15 @@ public sealed partial class MediaAdvisor
 
         // 1-3: identify
         MediaInfo media = MediaNameParser.Parse(req.FileName, req.ContentType, req.Url);
+
+        // A server folder the user identified before ("remember"): use their answer.
+        if (media.Kind != MediaKind.Archive && req.Url is { } url
+            && settings.PathRules.LastOrDefault(r => r.Matches(url)) is { } pathRule)
+        {
+            var learned = await SuggestWithIdentityAsync(req, pathRule.ToIdentity(), ct).ConfigureAwait(false);
+            return learned with { RuleName = $"{url.Host}{pathRule.PathPrefix}" };
+        }
+
         // Compressed files always go to the Compressed folder: no AI guess ("it holds a program"), no TMDB, no rules.
         bool archive = media.Kind == MediaKind.Archive;
         if (!archive)
@@ -96,6 +105,61 @@ public sealed partial class MediaAdvisor
             Unidentified = unidentified,
             Library = library,
             RuleName = ruleName,
+            Alternatives = BuildAlternatives(media, settings, libraries, folder),
+        };
+    }
+
+    /// <summary>
+    /// Builds the suggestion for a title the user picked (identify window, a learned server-folder rule):
+    /// season/episode still come from the file name or link, the folder and standard name from the chosen title.
+    /// </summary>
+    public async Task<SaveSuggestion> SuggestWithIdentityAsync(SuggestRequest req, MediaIdentity id, CancellationToken ct = default)
+    {
+        var settings = _settings();
+        var libraries = await GetLibrariesAsync(settings, ct).ConfigureAwait(false);
+        MediaInfo parsed = MediaNameParser.Parse(req.FileName, req.ContentType, req.Url);
+
+        if (id.NoOrganize || id.Kind is not (MediaKind.Series or MediaKind.Movie) || string.IsNullOrWhiteSpace(id.Title))
+        {
+            string plain = id.Folder ?? FolderFor(parsed with { Kind = MediaKind.Unknown }, settings, null, req.FileName, req.ContentType);
+            return new SaveSuggestion
+            {
+                Media = parsed with { Source = "user" },
+                Folder = plain,
+                OriginalFileName = req.FileName,
+                StandardFileName = req.FileName,
+                Alternatives = BuildAlternatives(parsed, settings, libraries, plain),
+            };
+        }
+
+        MediaInfo media = new()
+        {
+            Kind = id.Kind, Title = id.Title!.Trim(), Year = id.Year, TmdbId = id.TmdbId, Confidence = 1.0, Source = "user",
+        };
+        if (id.Kind == MediaKind.Series && EpisodeParser.TryGetEpisodeNumbers(req.FileName, req.Url, out int season, out int episode))
+            media = media with { Season = season, Episode = episode };
+
+        if (id.TmdbId is int tmdbId && media.Episode is int ep && !string.IsNullOrWhiteSpace(settings.TmdbApiKey))
+        {
+            try
+            {
+                var tmdb = new TmdbClient(_http, settings.TmdbApiKey.Trim(), settings.TmdbLanguage);
+                media = media with { EpisodeTitle = await tmdb.GetEpisodeTitleAsync(tmdbId, media.Season ?? 1, ep, ct).ConfigureAwait(false) };
+            }
+            catch (HttpRequestException) { /* name without episode title */ }
+        }
+
+        MediaLibrary? library = id.LibraryName is { } libName
+            ? libraries.FirstOrDefault(l => l.Name.Equals(libName, StringComparison.OrdinalIgnoreCase) && LocalRoot(l) is not null)
+            : ChooseLibrary(media, libraries);
+        string folder = id.Folder ?? FolderFor(media, settings, library, req.FileName, req.ContentType);
+        return new SaveSuggestion
+        {
+            Media = media,
+            Folder = folder,
+            OriginalFileName = req.FileName,
+            StandardFileName = MediaNamer.StandardFileName(media, req.FileName),
+            Library = id.Folder is null ? library : null,
             Alternatives = BuildAlternatives(media, settings, libraries, folder),
         };
     }
